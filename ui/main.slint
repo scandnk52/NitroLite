@@ -1,0 +1,1957 @@
+// NitroLite v2.1 — Serious Industrial Dark Gaming UI (Pure Vector, Zero Emojis)
+
+component EmberSwitch inherits Rectangle {
+    in-out property <bool> checked: false;
+    callback toggled(bool);
+
+    width: 44px;
+    height: 22px;
+    border-radius: 3px;
+    background: checked ? #E85518 : #1E1815;
+    border-width: 1px;
+    border-color: checked ? #FF7E42 : #3A2C25;
+    animate background { duration: 140ms; easing: ease-out; }
+
+    Rectangle {
+        x: checked ? parent.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 16px;
+        height: 14px;
+        border-radius: 2px;
+        background: checked ? #FFFFFF : #7A6C65;
+        animate x { duration: 140ms; easing: ease-out; }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+component PrecisionSlider inherits Rectangle {
+    in-out property <float> value: 50;
+    in property <float> min-val: 0;
+    in property <float> max-val: 100;
+    in property <color> accent: #E85518;
+    callback changed(float);
+
+    height: 20px;
+    background: transparent;
+
+    property <float> ratio: Math.clamp((value - min-val) / Math.max(1, max-val - min-val), 0, 1);
+
+    Rectangle {
+        y: (parent.height - 3px) / 2;
+        height: 3px;
+        width: parent.width;
+        border-radius: 1.5px;
+        background: #291E19;
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            height: 3px;
+            width: parent.width * root.ratio;
+            border-radius: 1.5px;
+            background: root.accent;
+        }
+    }
+
+    Rectangle {
+        x: Math.clamp(parent.width * root.ratio - 6px, 0px, parent.width - 12px);
+        y: (parent.height - 14px) / 2;
+        width: 12px;
+        height: 14px;
+        border-radius: 2px;
+        background: #F4EFEA;
+        border-width: 1.5px;
+        border-color: root.accent;
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        moved => {
+            if (self.pressed) {
+                let r = Math.clamp(self.mouse-x / root.width, 0, 1);
+                root.value = Math.round(root.min-val + r * (root.max-val - root.min-val));
+                root.changed(root.value);
+            }
+        }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                let r = Math.clamp(self.mouse-x / root.width, 0, 1);
+                root.value = Math.round(root.min-val + r * (root.max-val - root.min-val));
+                root.changed(root.value);
+            }
+        }
+    }
+}
+
+/// Precision vector circular gauge (no cartoon styling)
+component RadialGauge inherits Rectangle {
+    in property <string> top-label: "";
+    in property <string> value-text: "--";
+    in property <string> unit: "";
+    in property <float> progress: 0.5;
+    in property <color> ring-color: #E85518;
+    in property <length> ring-size: 116px;
+    in property <length> value-font: 24px;
+
+    width: ring-size;
+    height: ring-size;
+    background: transparent;
+
+    property <float> clamped: Math.clamp(progress, 0.02, 0.99);
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: parent.width / 2;
+        background: @radial-gradient(circle, #140D0A 0%, #0B0807 76%, #160D09 100%);
+        border-width: 1px;
+        border-color: #2E1B12;
+    }
+
+    Path {
+        width: parent.width - 14px;
+        height: parent.height - 14px;
+        x: 7px; y: 7px;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: 100; viewbox-height: 100;
+        stroke: #241610;
+        stroke-width: 6px;
+        MoveTo { x: 20; y: 80; }
+        ArcTo { radius-x: 42.4; radius-y: 42.4; x: 80; y: 80; large-arc: true; sweep: true; }
+    }
+
+    Path {
+        width: parent.width - 14px;
+        height: parent.height - 14px;
+        x: 7px; y: 7px;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: 100; viewbox-height: 100;
+        stroke: root.ring-color;
+        stroke-width: 6.5px;
+        property <angle> sweep-ang: root.clamped * 270deg;
+        property <angle> end-ang: 135deg + sweep-ang;
+        MoveTo { x: 20; y: 80; }
+        ArcTo {
+            radius-x: 42.4;
+            radius-y: 42.4;
+            x: 50 + 42.4 * Math.cos(end-ang);
+            y: 50 + 42.4 * Math.sin(end-ang);
+            large-arc: sweep-ang > 180deg;
+            sweep: true;
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 1px;
+        if root.top-label != "" : Text {
+            text: root.top-label;
+            font-size: 9.5px;
+            font-weight: 600;
+            color: #8A7B73;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.value-text;
+            font-size: root.value-font;
+            font-weight: 700;
+            color: #F5F2F0;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.unit;
+            font-size: 10px;
+            font-weight: 600;
+            color: #8A7B73;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+/// Crisp geometric vector icon set (replaces all emojis!)
+component VectorIcon inherits Rectangle {
+    in property <int> kind: 0;
+    // 0=Quiet(Moon), 1=Balanced(Chevrons), 2=Perf(Speed), 3=Turbo(Bolt),
+    // 4=FanAuto, 5=FanMax, 6=FanCustom
+    in property <color> icon-color: #9A8B83;
+    width: 30px;
+    height: 30px;
+    background: transparent;
+
+    // 0: Quiet (Crescent arc)
+    if kind == 0 : Path {
+        width: 26px; height: 26px; x: 2px; y: 2px;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.icon-color; stroke-width: 2px;
+        MoveTo { x: 18; y: 15; }
+        ArcTo { radius-x: 7; radius-y: 7; x: 9; y: 6; large-arc: true; sweep: true; }
+        ArcTo { radius-x: 5.5; radius-y: 5.5; x: 18; y: 15; large-arc: false; sweep: false; }
+    }
+
+    // 1: Balanced (Double geometric chevron)
+    if kind == 1 : Path {
+        width: 26px; height: 26px; x: 2px; y: 2px;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.icon-color; stroke-width: 2px;
+        MoveTo { x: 4; y: 7; } LineTo { x: 12; y: 15; } LineTo { x: 20; y: 7; }
+        MoveTo { x: 6; y: 12; } LineTo { x: 12; y: 18; } LineTo { x: 18; y: 12; }
+    }
+
+    // 2: Performance (Speedometer dial + needle)
+    if kind == 2 : Path {
+        width: 26px; height: 26px; x: 2px; y: 2px;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.icon-color; stroke-width: 2px;
+        MoveTo { x: 4; y: 17; }
+        ArcTo { radius-x: 9; radius-y: 9; x: 20; y: 17; large-arc: true; sweep: true; }
+        MoveTo { x: 12; y: 15; } LineTo { x: 17; y: 9; }
+    }
+
+    // 3: Turbo (Sharp angled power bolt)
+    if kind == 3 : Path {
+        width: 26px; height: 26px; x: 2px; y: 2px;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.icon-color; stroke-width: 2px;
+        MoveTo { x: 13; y: 2; } LineTo { x: 5; y: 13; } LineTo { x: 11; y: 13; }
+        LineTo { x: 10; y: 22; } LineTo { x: 19; y: 11; } LineTo { x: 13; y: 11; }
+        Close {}
+    }
+
+    // 4: Fan Auto (Ring + A)
+    if kind == 4 : Path {
+        width: 26px; height: 26px; x: 2px; y: 2px;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.icon-color; stroke-width: 1.8px;
+        MoveTo { x: 12; y: 2; } ArcTo { radius-x: 10; radius-y: 10; x: 12; y: 22; large-arc: true; sweep: true; }
+        ArcTo { radius-x: 10; radius-y: 10; x: 12; y: 2; large-arc: true; sweep: true; }
+        MoveTo { x: 9; y: 16; } LineTo { x: 12; y: 8; } LineTo { x: 15; y: 16; }
+        MoveTo { x: 10; y: 13.5; } LineTo { x: 14; y: 13.5; }
+    }
+
+    // 5: Fan Max (Dual concentric turbine ring)
+    if kind == 5 : Path {
+        width: 26px; height: 26px; x: 2px; y: 2px;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.icon-color; stroke-width: 1.8px;
+        MoveTo { x: 12; y: 2; } ArcTo { radius-x: 10; radius-y: 10; x: 12; y: 22; large-arc: true; sweep: true; }
+        ArcTo { radius-x: 10; radius-y: 10; x: 12; y: 2; large-arc: true; sweep: true; }
+        MoveTo { x: 12; y: 6; } ArcTo { radius-x: 6; radius-y: 6; x: 12; y: 18; large-arc: true; sweep: true; }
+        ArcTo { radius-x: 6; radius-y: 6; x: 12; y: 6; large-arc: true; sweep: true; }
+        MoveTo { x: 12; y: 2; } LineTo { x: 12; y: 6; }
+        MoveTo { x: 12; y: 18; } LineTo { x: 12; y: 22; }
+        MoveTo { x: 2; y: 12; } LineTo { x: 6; y: 12; }
+        MoveTo { x: 18; y: 12; } LineTo { x: 22; y: 12; }
+    }
+
+    // 6: Fan Custom (Sliders bars)
+    if kind == 6 : Path {
+        width: 26px; height: 26px; x: 2px; y: 2px;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: 24; viewbox-height: 24;
+        stroke: root.icon-color; stroke-width: 2px;
+        MoveTo { x: 4; y: 7; } LineTo { x: 20; y: 7; }
+        MoveTo { x: 4; y: 12; } LineTo { x: 20; y: 12; }
+        MoveTo { x: 4; y: 17; } LineTo { x: 20; y: 17; }
+        MoveTo { x: 9; y: 5; } LineTo { x: 9; y: 9; }
+        MoveTo { x: 15; y: 10; } LineTo { x: 15; y: 14; }
+        MoveTo { x: 11; y: 15; } LineTo { x: 11; y: 19; }
+    }
+}
+
+component ModeCard inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle: "";
+    in property <int> icon-kind: 0;
+    in property <bool> active: false;
+    callback clicked();
+
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-width: 0px;
+    height: 98px;
+    border-radius: 4px;
+    background: active
+        ? @linear-gradient(155deg, #DE5217 0%, #7C2006 100%)
+        : (ta.has-hover ? #1B1411 : #130E0C);
+    border-width: 1px;
+    border-color: active ? #FF8547 : #2C1E17;
+    animate background { duration: 130ms; }
+    animate border-color { duration: 130ms; }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 6px;
+        padding: 10px;
+
+        HorizontalLayout {
+            alignment: center;
+            VectorIcon { kind: root.icon-kind; icon-color: active ? #FFFFFF : #8A7B73; }
+        }
+        Text {
+            text: root.title;
+            font-size: 13px;
+            font-weight: 700;
+            color: active ? #FFFFFF : #B2A49C;
+            horizontal-alignment: center;
+        }
+        if root.subtitle != "" : Text {
+            text: root.subtitle;
+            font-size: 9.5px;
+            color: active ? #F8D3BE : #695C55;
+            horizontal-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component EffectButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-width: 0px;
+    height: 38px;
+    border-radius: 3px;
+    background: active
+        ? @linear-gradient(90deg, #DC5016 0%, #7D2107 100%)
+        : (ta.has-hover ? #1B1411 : #120E0C);
+    border-width: 1px;
+    border-color: active ? #FF8447 : #291B15;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 10px;
+        alignment: start;
+
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 6px; height: 6px; border-radius: 1px;
+                background: active ? #FFFFFF : #5E4A40;
+            }
+        }
+        Text {
+            text: root.label;
+            font-size: 12px;
+            font-weight: active ? 700 : 500;
+            color: active ? #FFFFFF : #A89A92;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component NavTab inherits Rectangle {
+    in property <string> text;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 44px;
+    background: transparent;
+
+    VerticalLayout {
+        alignment: space-between;
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 12px;
+
+        Text {
+            text: root.text;
+            font-size: 12px;
+            font-weight: active ? 700 : 500;
+            color: active ? #FFFFFF : (ta.has-hover ? #DED2CB : #857770);
+            horizontal-alignment: center;
+        }
+        Rectangle {
+            height: 2px;
+            background: active ? #F05A1E : transparent;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component SettingRow inherits Rectangle {
+    in property <string> title;
+    in property <string> desc;
+    in-out property <bool> checked;
+    callback toggled(bool);
+
+    height: 48px;
+    background: transparent;
+
+    HorizontalLayout {
+        alignment: space-between;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.title; font-size: 12px; font-weight: 600; color: #F2ECE8; }
+            Text { text: root.desc; font-size: 10px; color: #82736B; }
+        }
+        VerticalLayout {
+            alignment: center;
+            EmberSwitch {
+                checked <=> root.checked;
+                toggled(v) => { root.toggled(v); }
+            }
+        }
+    }
+}
+
+/// Realistic keycap tile for the unified 4-zone backlit keyboard visual
+component KeyCap inherits Rectangle {
+    in property <color> glow-color;
+    height: 22px;
+    border-radius: 3px;
+    background: #141110;
+    border-width: 1.2px;
+    border-color: glow-color;
+}
+
+component SegBtn inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 28px;
+    border-radius: 3px;
+    background: active ? @linear-gradient(90deg, #DC5016 0%, #8A2408 100%) : #16110F;
+    border-width: 1px;
+    border-color: active ? #FF8547 : #322119;
+
+    Text {
+        text: root.label;
+        font-size: 10.5px;
+        font-weight: active ? 700 : 500;
+        color: active ? #FFFFFF : #9C8D85;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "NitroLite";
+    width: 920px;
+    height: 585px;
+    background: #090706;
+
+    // --- Telemetry ---
+    in property <int> cpu-temp: 0;
+    in property <int> cpu-load: 0;
+    in property <int> cpu-mhz: 0;
+    in property <int> gpu-temp: 0;
+    in property <int> sys-temp: 0;
+    in property <int> gpu-load: 0;
+    in property <int> gpu-mhz: 0;
+    in property <string> gpu-watt-text: "0W";
+    in property <int> cpu-rpm: 0;
+    in property <int> gpu-rpm: 0;
+    in property <int> ram-pct: 0;
+    in property <string> ram-text: "0.0 / 15.3 GB";
+    in property <int> battery-pct: 100;
+    in property <bool> is-plugged-in: true;
+    in property <int> display-hz: 165;
+    in property <int> min-hz: 60;
+    in property <int> max-hz: 165;
+    in property <string> self-ram-text: "0 MB";
+    in property <string> device-model: "ACER NITRO";
+
+    // --- State ---
+    in-out property <int> lang-index: 0; // 0=English (default), 1=Türkçe
+    in-out property <bool> lang-dropdown-open: false;
+    property <bool> is-tr: lang-index == 1;
+    in-out property <int> active-tab: 0;
+    in-out property <int> active-profile: 1;
+    in property <string> active-profile-name: "Balanced";
+    in-out property <int> active-fan-mode: 0;
+    in-out property <float> custom-cpu-fan: 55;
+    in-out property <float> custom-gpu-fan: 55;
+
+    // Ultra Low Power Auto-Battery Switch
+    in-out property <bool> ultra-auto-enabled: true;
+    in property <bool> ultra-currently-active: false;
+    in property <string> ultra-status-text: "On AC • Auto-switches to 60 Hz + Eco on battery";
+
+    // Pulsar Lighting + Modern HSV Color Picker (Multi-Select 4-Zone)
+    in-out property <int> rgb-subtab: 1; // 0=Global Effects, 1=4-Zone Keyboard
+    in-out property <bool> z1-selected: true;
+    in-out property <bool> z2-selected: true;
+    in-out property <bool> z3-selected: true;
+    in-out property <bool> z4-selected: true;
+    in-out property <int> rgb-effect: 0; // 0..7
+    in-out property <int> rgb-direction: 1;
+    in-out property <float> hsv-h: 18;   // 0..360
+    in-out property <float> hsv-s: 0.92; // 0..1
+    in-out property <float> hsv-v: 1.0;  // 0..1
+    in property <color> hue-pure-color: #FF5500;
+    in property <color> picked-color: #FF5E14;
+    in property <string> picked-hex: "#FF5E14";
+    in property <int> rgb-r: 255;
+    in property <int> rgb-g: 94;
+    in property <int> rgb-b: 20;
+    in-out property <float> rgb-brightness: 100;
+    in-out property <float> rgb-speed: 5;
+    in-out property <color> z1-color: #FF5E14;
+    in-out property <color> z2-color: #FF5E14;
+    in-out property <color> z3-color: #FF5E14;
+    in-out property <color> z4-color: #FF5E14;
+
+    // Settings
+    in-out property <int> gpu-mode: 1; // 0=Optimus, 1=Yalnizca NVIDIA, 2=Otomatik
+    in-out property <bool> usb-charge-on: false;
+    in-out property <int> usb-charge-threshold: 10; // 10, 20, 30
+    in-out property <bool> bluelight-on: false;
+    in-out property <int> bluelight-level: 1; // 0=Dusuk, 1=Orta, 2=Yuksek, 3=Uzun Sure
+    in-out property <bool> bat-limit-80: false;
+    in-out property <bool> lcd-overdrive: false;
+    in-out property <bool> winkey-lock: false;
+    in-out property <bool> kb-timeout: false;
+    in-out property <bool> autostart-enabled: false;
+    in-out property <bool> legacy-nitro-disabled: false;
+    in-out property <bool> show-reboot-prompt: false;
+    in property <string> log-text: "";
+
+    // --- Callbacks ---
+    callback select-profile(int);
+    callback select-fan-mode(int);
+    callback apply-custom-fan(int, int);
+    callback toggle-ultra-auto(bool);
+    callback set-manual-hz(int);
+    callback set-gpu-mode(int);
+    callback set-usb-charge(bool, int);
+    callback set-bluelight(bool, int);
+    callback hsv-changed(float, float, float, bool); // h, s, v, apply_now
+    callback preset-rgb-selected(int, int, int);
+    callback apply-rgb-now();
+    callback toggle-bat-80(bool);
+    callback toggle-overdrive(bool);
+    callback toggle-winkey(bool);
+    callback toggle-kb-timeout(bool);
+    callback toggle-autostart(bool);
+    callback toggle-legacy-nitro(bool);
+    callback set-language(int);
+    callback reboot-now();
+    callback hide-to-tray();
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: @linear-gradient(160deg, #140A06 0%, #090706 45%, #110906 100%);
+
+        VerticalLayout {
+            padding: 0px;
+            spacing: 0px;
+
+            // ==================== COMPACT TOP BAR ====================
+            Rectangle {
+                height: 44px;
+                background: #0C0907;
+                border-width: 1px;
+                border-color: #26160F;
+
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 14px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 18px;
+                        VerticalLayout {
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: 1px;
+                                Text { text: "NITRO"; font-size: 14.5px; font-weight: 800; color: #F05218; letter-spacing: 1px; }
+                                Text { text: "LITE"; font-size: 14.5px; font-weight: 300; color: #D8C7BE; letter-spacing: 1px; }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 0px;
+                            NavTab { text: is-tr ? "Ana Sayfa" : "Home";                 active: active-tab == 0; clicked => { active-tab = 0; } }
+                            NavTab { text: is-tr ? "Mod" : "Scenario";                   active: active-tab == 1; clicked => { active-tab = 1; } }
+                            NavTab { text: is-tr ? "Fan Kontrolü" : "Fan Control";       active: active-tab == 2; clicked => { active-tab = 2; } }
+                            NavTab { text: is-tr ? "Pulsar Aydınlatma" : "Lighting";     active: active-tab == 3; clicked => { active-tab = 3; } }
+                            NavTab { text: is-tr ? "Ayarlar" : "Settings";               active: active-tab == 4; clicked => { active-tab = 4; } }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                height: 22px; width: 54px; border-radius: 3px;
+                                background: display-hz <= 60 ? #0E241A : #17100D;
+                                border-width: 1px;
+                                border-color: display-hz <= 60 ? #10B981 : #3D2317;
+                                Text {
+                                    text: display-hz + " Hz";
+                                    font-size: 10px; font-weight: 700;
+                                    color: display-hz <= 60 ? #34D399 : #E8A07A;
+                                    horizontal-alignment: center; vertical-alignment: center;
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                height: 22px; width: 78px; border-radius: 3px;
+                                background: #17100D;
+                                border-width: 1px;
+                                border-color: is-plugged-in ? #3D2317 : #C87A18;
+                                Text {
+                                    text: (is-plugged-in ? "AC " : (is-tr ? "PİL " : "BAT ")) + battery-pct + "%";
+                                    font-size: 10px; font-weight: 700;
+                                    color: is-plugged-in ? #D8C7BE : #F5B041;
+                                    horizontal-alignment: center; vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ==================== MAIN CONTENT (TIGHT SPACING) ====================
+            Rectangle {
+                vertical-stretch: 1;
+
+                // ---------------- TAB 0: HOME (Mathematically Exact Symmetrical 3-Column Grid) ----------------
+                if active-tab == 0 : Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    background: transparent;
+
+                    // LEFT: GPU Clock + Usage + Ultra Low Power Switch (Exact 14px left margin, 264px width)
+                    Rectangle {
+                        x: 14px;
+                        y: 14px;
+                        width: 264px;
+                        height: parent.height - 28px;
+                        border-radius: 4px;
+                        background: #0F0B09;
+                        border-width: 1px;
+                        border-color: #2E1B12;
+
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 12px;
+                            alignment: space-between;
+
+                            HorizontalLayout {
+                                alignment: center;
+                                RadialGauge {
+                                    top-label: is-tr ? "GPU FREKANS" : "GPU CLOCK";
+                                    value-text: gpu-mhz > 0 ? gpu-mhz : "--";
+                                    unit: "MHz";
+                                    progress: gpu-mhz / 2600.0;
+                                    ring-color: #E85518;
+                                    ring-size: 174px;
+                                    value-font: 32px;
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Rectangle {
+                                    height: 58px; border-radius: 3px;
+                                    background: #15100D; border-width: 1px; border-color: #2A1911;
+                                    VerticalLayout {
+                                        alignment: center; spacing: 2px;
+                                        Text { text: is-tr ? "GPU KULLANIMI" : "GPU LOAD"; font-size: 9.5px; font-weight: 600; color: #8A7B73; horizontal-alignment: center; }
+                                        Text { text: gpu-load + "%"; font-size: 18px; font-weight: 700; color: #F5F2F0; horizontal-alignment: center; }
+                                    }
+                                }
+                                Rectangle {
+                                    height: 58px; border-radius: 3px;
+                                    background: #15100D; border-width: 1px; border-color: #2A1911;
+                                    VerticalLayout {
+                                        alignment: center; spacing: 2px;
+                                        Text { text: is-tr ? "CPU KULLANIMI" : "CPU LOAD"; font-size: 9.5px; font-weight: 600; color: #8A7B73; horizontal-alignment: center; }
+                                        Text { text: cpu-load + "%"; font-size: 18px; font-weight: 700; color: #F5F2F0; horizontal-alignment: center; }
+                                    }
+                                }
+                            }
+
+                            // Ultra Low Power Card
+                            Rectangle {
+                                height: 86px;
+                                border-radius: 4px;
+                                background: ultra-currently-active ? #0C1F17 : #15100D;
+                                border-width: 1px;
+                                border-color: ultra-currently-active ? #10B981 : #3B2318;
+
+                                VerticalLayout {
+                                    padding: 11px;
+                                    spacing: 6px;
+                                    HorizontalLayout {
+                                        alignment: space-between;
+                                        Text {
+                                            text: is-tr ? "ULTRA DÜŞÜK GÜÇ" : "ULTRA LOW POWER";
+                                            font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px;
+                                            color: ultra-currently-active ? #34D399 : #E88A5A;
+                                            vertical-alignment: center;
+                                        }
+                                        EmberSwitch {
+                                            checked <=> root.ultra-auto-enabled;
+                                            toggled(v) => { root.toggle-ultra-auto(v); }
+                                        }
+                                    }
+                                    Text {
+                                        text: ultra-status-text;
+                                        font-size: 10px;
+                                        color: #9A8A82;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // CENTER: System Mode + Emblem (Dead-center between Left and Right panels!)
+                    Rectangle {
+                        x: 292px;
+                        y: 14px;
+                        width: parent.width - 584px;
+                        height: parent.height - 28px;
+                        background: transparent;
+
+                        VerticalLayout {
+                            alignment: space-between;
+                            padding-top: 6px;
+                            padding-bottom: 6px;
+
+                            VerticalLayout {
+                                spacing: 3px;
+                                Text { text: is-tr ? "SİSTEM MODU" : "SYSTEM MODE"; font-size: 10px; font-weight: 600; letter-spacing: 1.5px; color: #8A7B73; horizontal-alignment: center; }
+                                Text { text: active-profile-name; font-size: 24px; font-weight: 700; color: #FFFFFF; horizontal-alignment: center; }
+                                Rectangle {
+                                    height: 1.5px; width: 130px;
+                                    x: (parent.width - self.width) / 2;
+                                    background: @linear-gradient(90deg, transparent 0%, #E85518 50%, transparent 100%);
+                                }
+                            }
+
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 26px;
+
+                                Rectangle { width: 2px; height: 220px; background: @linear-gradient(180deg, transparent 0%, #E85518 30%, #E85518 70%, transparent 100%); }
+
+                                Path {
+                                    width: 144px; height: 224px;
+                                    viewbox-x: 0; viewbox-y: 0; viewbox-width: 100; viewbox-height: 150;
+                                    fill: @linear-gradient(145deg, #4B1D6B 0%, #A81741 55%, #E84A18 100%);
+                                    stroke: #F06324;
+                                    stroke-width: 1px;
+                                    MoveTo { x: 14; y: 12; }
+                                    LineTo { x: 64; y: 78; }
+                                    LineTo { x: 86; y: 32; }
+                                    LineTo { x: 86; y: 106; }
+                                    LineTo { x: 60; y: 142; }
+                                    LineTo { x: 60; y: 98; }
+                                    LineTo { x: 38; y: 70; }
+                                    LineTo { x: 38; y: 112; }
+                                    LineTo { x: 14; y: 84; }
+                                    Close {}
+                                }
+
+                                Rectangle { width: 2px; height: 220px; background: @linear-gradient(180deg, transparent 0%, #E85518 30%, #E85518 70%, transparent 100%); }
+                            }
+
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 14px;
+                                Text { text: "CPU " + cpu-mhz + " MHz"; font-size: 11px; font-weight: 600; color: #CBBAB1; }
+                                Text { text: "|"; color: #4A2B1C; }
+                                Text { text: "GPU " + gpu-watt-text; font-size: 11px; font-weight: 600; color: #CBBAB1; }
+                                Text { text: "|"; color: #4A2B1C; }
+                                Text { text: "FAN " + cpu-rpm + " / " + gpu-rpm + " RPM"; font-size: 11px; font-weight: 600; color: #CBBAB1; }
+                            }
+                        }
+                    }
+
+                    // RIGHT: 3 Stacked Circular Temperature Gauges (Exact 14px right margin, 264px width!)
+                    Rectangle {
+                        x: parent.width - 278px;
+                        y: 14px;
+                        width: 264px;
+                        height: parent.height - 28px;
+                        border-radius: 4px;
+                        background: #0F0B09;
+                        border-width: 1px;
+                        border-color: #2E1B12;
+
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 12px;
+                            alignment: center;
+
+                            HorizontalLayout {
+                                alignment: center; spacing: 12px;
+                                RadialGauge {
+                                    value-text: gpu-temp > 0 ? gpu-temp : "--";
+                                    unit: "°C";
+                                    progress: (gpu-temp - 25) / 70.0;
+                                    ring-color: gpu-temp >= 80 ? #E62238 : #E87D18;
+                                    ring-size: 122px; value-font: 26px;
+                                }
+                                VerticalLayout {
+                                    alignment: center; width: 54px;
+                                    Text { text: "GPU"; font-size: 11.5px; font-weight: 700; color: #EFE8E3; }
+                                    Text { text: gpu-watt-text; font-size: 10px; color: #8A7B73; }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                alignment: center; spacing: 12px;
+                                RadialGauge {
+                                    value-text: cpu-temp > 0 ? cpu-temp : "--";
+                                    unit: "°C";
+                                    progress: (cpu-temp - 25) / 75.0;
+                                    ring-color: cpu-temp >= 82 ? #E62238 : #E85518;
+                                    ring-size: 122px; value-font: 26px;
+                                }
+                                VerticalLayout {
+                                    alignment: center; width: 54px;
+                                    Text { text: "CPU"; font-size: 11.5px; font-weight: 700; color: #EFE8E3; }
+                                    Text { text: cpu-load + "%"; font-size: 10px; color: #8A7B73; }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                alignment: center; spacing: 12px;
+                                RadialGauge {
+                                    value-text: sys-temp > 0 ? sys-temp : "--";
+                                    unit: "°C";
+                                    progress: (sys-temp - 20) / 70.0;
+                                    ring-color: sys-temp >= 75 ? #E62238 : #D99B1E;
+                                    ring-size: 122px; value-font: 26px;
+                                }
+                                VerticalLayout {
+                                    alignment: center; width: 54px;
+                                    Text { text: is-tr ? "SİSTEM" : "SYSTEM"; font-size: 11px; font-weight: 700; color: #EFE8E3; }
+                                    Text { text: is-tr ? "SICAKLIK" : "TEMP"; font-size: 9.5px; color: #8A7B73; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---------------- TAB 1: MOD ----------------
+                if active-tab == 1 : HorizontalLayout {
+                    width: 100%;
+                    height: 100%;
+                    padding: 12px;
+                    spacing: 12px;
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: 4px;
+                        background: #0F0B09;
+                        border-width: 1px;
+                        border-color: #2E1B12;
+
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 10px;
+
+                            Text {
+                                height: 18px;
+                                vertical-stretch: 0;
+                                text: is-plugged-in ? (is-tr ? "AC GÜÇ BAĞLI" : "AC POWER CONNECTED") : (is-tr ? "PİL MODU" : "BATTERY MODE");
+                                font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #E86A28;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            HorizontalLayout {
+                                height: 98px;
+                                vertical-stretch: 0;
+                                spacing: 8px;
+                                ModeCard { title: is-tr ? "Sessiz" : "Quiet";           subtitle: is-tr ? "Düşük ses" : "Low noise";      icon-kind: 0; active: active-profile == 0; clicked => { active-profile = 0; root.select-profile(0); } }
+                                ModeCard { title: is-tr ? "Dengeli" : "Balanced";       subtitle: is-tr ? "Standart" : "Daily use";       icon-kind: 1; active: active-profile == 1; clicked => { active-profile = 1; root.select-profile(1); } }
+                                ModeCard { title: is-tr ? "Performans" : "Performance"; subtitle: is-tr ? "Yüksek güç" : "High power";    icon-kind: 2; active: active-profile == 2; clicked => { active-profile = 2; root.select-profile(2); } }
+                                ModeCard { title: "Turbo";                              subtitle: is-tr ? "Maks. TGP" : "Max TGP";        icon-kind: 3; active: active-profile == 3; clicked => { active-profile = 3; root.select-profile(3); } }
+                            }
+
+                            Rectangle { height: 1px; background: #26160F; }
+
+                            HorizontalLayout {
+                                spacing: 22px;
+                                alignment: center;
+                                vertical-stretch: 1;
+
+                                HorizontalLayout {
+                                    spacing: 14px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        RadialGauge {
+                                            value-text: gpu-mhz > 0 ? gpu-mhz : "--";
+                                            unit: "MHz";
+                                            progress: gpu-mhz / 2600.0;
+                                            ring-color: #E84B18;
+                                            ring-size: 164px; value-font: 28px;
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center; spacing: 5px;
+                                        Text { text: "GPU"; font-size: 15px; font-weight: 700; color: #F5F2F0; }
+                                        Text { text: is-tr ? "Çekirdek Hızı" : "Core Clock"; font-size: 10.5px; color: #8A7B73; }
+                                        Text { text: gpu-mhz + " MHz"; font-size: 13.5px; font-weight: 700; color: #E88754; }
+                                        Text { text: (is-tr ? "Kullanım: %" : "Load: ") + gpu-load + (is-tr ? "  •  " : "%  •  ") + gpu-watt-text; font-size: 11px; color: #CBBAB1; }
+                                    }
+                                }
+
+                                Rectangle { width: 1px; height: 145px; background: #26160F; }
+
+                                HorizontalLayout {
+                                    spacing: 14px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        RadialGauge {
+                                            value-text: cpu-mhz + "";
+                                            unit: "MHz";
+                                            progress: cpu-mhz / 5100.0;
+                                            ring-color: #E88D18;
+                                            ring-size: 164px; value-font: 28px;
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center; spacing: 5px;
+                                        Text { text: "CPU"; font-size: 15px; font-weight: 700; color: #F5F2F0; }
+                                        Text { text: is-tr ? "Çekirdek Hızı" : "Core Clock"; font-size: 10.5px; color: #8A7B73; }
+                                        Text { text: cpu-mhz + " MHz"; font-size: 13.5px; font-weight: 700; color: #F0AD4E; }
+                                        Text { text: (is-tr ? "Kullanım: %" : "Load: ") + cpu-load + (is-tr ? "  •  " : "%  •  ") + cpu-temp + "°C"; font-size: 11px; color: #CBBAB1; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Right Sidebar: Clean Ultra Low Power Panel (Mod Tuşu Davranışı removed)
+                    Rectangle {
+                        width: 245px;
+                        border-radius: 4px;
+                        background: #0F0B09;
+                        border-width: 1px;
+                        border-color: #2E1B12;
+
+                        VerticalLayout {
+                            padding: 15px;
+                            spacing: 14px;
+
+                            VerticalLayout {
+                                spacing: 10px;
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text { text: is-tr ? "ULTRA DÜŞÜK GÜÇ" : "ULTRA LOW POWER"; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; color: #34D399; vertical-alignment: center; }
+                                    EmberSwitch {
+                                        checked <=> root.ultra-auto-enabled;
+                                        toggled(v) => { root.toggle-ultra-auto(v); }
+                                    }
+                                }
+                                Text {
+                                    text: is-tr
+                                        ? "Pilde " + min-hz + " Hz, Eco, Maks. CPU %50, LCD Overdrive ve klavye RGB kapatılır.\nPrizde " + max-hz + " Hz ve tüm ayarlar otomatik geri yüklenir."
+                                        : "On battery: " + min-hz + " Hz, Eco, Max CPU 50%, LCD Overdrive, and keyboard RGB off.\nAuto-restores " + max-hz + " Hz and settings on AC.";
+                                    font-size: 10.5px; color: #96877F; wrap: word-wrap;
+                                }
+                                if ultra-currently-active : Rectangle {
+                                    height: 28px; border-radius: 3px;
+                                    background: #0E261C;
+                                    border-width: 1px;
+                                    border-color: #10B981;
+                                    Text {
+                                        text: (is-tr ? "PİLDE AKTİF • " : "ACTIVE ON BATTERY • ") + min-hz + " Hz";
+                                        font-size: 10px; font-weight: 700;
+                                        color: #34D399;
+                                        horizontal-alignment: center; vertical-alignment: center;
+                                    }
+                                }
+                            }
+
+                            Rectangle { height: 1px; background: #26160F; }
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text { text: is-tr ? "HIZLI YENİLEME HIZI" : "QUICK REFRESH RATE"; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; color: #A6978E; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    SegBtn { label: min-hz + " Hz"; active: display-hz == min-hz; clicked => { root.set-manual-hz(min-hz); } }
+                                    SegBtn { label: max-hz + " Hz"; active: display-hz == max-hz; clicked => { root.set-manual-hz(max-hz); } }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---------------- TAB 2: FAN KONTROLÜ ----------------
+                if active-tab == 2 : VerticalLayout {
+                    width: 100%;
+                    height: 100%;
+                    padding: 12px;
+                    spacing: 12px;
+
+                    Rectangle {
+                        vertical-stretch: 1;
+                        border-radius: 4px;
+                        background: #0F0B09;
+                        border-width: 1px;
+                        border-color: #2E1B12;
+
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 18px;
+
+                            HorizontalLayout {
+                                height: 98px;
+                                vertical-stretch: 0;
+                                spacing: 14px;
+                                alignment: center;
+                                ModeCard { width: 205px; title: is-tr ? "Otomatik" : "Auto";  subtitle: is-tr ? "Akıllı eğri" : "Smart curve"; icon-kind: 4; active: active-fan-mode == 0; clicked => { active-fan-mode = 0; root.select-fan-mode(0); } }
+                                ModeCard { width: 205px; title: is-tr ? "Maksimum" : "Max";   subtitle: "CoolBoost";                           icon-kind: 5; active: active-fan-mode == 1; clicked => { active-fan-mode = 1; root.select-fan-mode(1); } }
+                                ModeCard { width: 205px; title: is-tr ? "Özel" : "Custom";    subtitle: is-tr ? "Manuel %" : "Manual %";       icon-kind: 6; active: active-fan-mode == 2; clicked => { active-fan-mode = 2; root.select-fan-mode(2); } }
+                            }
+
+                            Rectangle { height: 1px; background: #26160F; }
+
+                            HorizontalLayout {
+                                spacing: 36px;
+                                alignment: center;
+                                vertical-stretch: 1;
+
+                                HorizontalLayout {
+                                    spacing: 18px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        RadialGauge {
+                                            value-text: "GPU"; unit: "FAN";
+                                            progress: gpu-rpm / 6200.0;
+                                            ring-color: #E85518;
+                                            ring-size: 142px; value-font: 17px;
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center; spacing: 2px; width: 136px;
+                                        Text { text: is-tr ? "GPU FANI" : "GPU FAN"; font-size: 11px; font-weight: 600; color: #8A7B73; }
+                                        Text { text: gpu-rpm + ""; font-size: 36px; font-weight: 700; color: #F5F2F0; }
+                                        Text { text: "RPM"; font-size: 11px; color: #8A7B73; }
+                                    }
+                                }
+
+                                Rectangle { width: 1px; height: 126px; background: #26160F; }
+
+                                HorizontalLayout {
+                                    spacing: 18px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        RadialGauge {
+                                            value-text: "CPU"; unit: "FAN";
+                                            progress: cpu-rpm / 6200.0;
+                                            ring-color: #E88A18;
+                                            ring-size: 142px; value-font: 17px;
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center; spacing: 2px; width: 136px;
+                                        Text { text: is-tr ? "CPU FANI" : "CPU FAN"; font-size: 11px; font-weight: 600; color: #8A7B73; }
+                                        Text { text: cpu-rpm + ""; font-size: 36px; font-weight: 700; color: #F5F2F0; }
+                                        Text { text: "RPM"; font-size: 11px; color: #8A7B73; }
+                                    }
+                                }
+                            }
+
+                            if active-fan-mode == 2 : Rectangle {
+                                height: 64px; border-radius: 4px;
+                                background: #15100D; border-width: 1px; border-color: #3D2317;
+
+                                HorizontalLayout {
+                                    padding: 12px; spacing: 18px;
+                                    VerticalLayout {
+                                        spacing: 3px;
+                                        Text { text: (is-tr ? "CPU Fanı: %" : "CPU Fan: ") + Math.round(custom-cpu-fan) + (is-tr ? "" : "%"); font-size: 11px; color: #E8DDD6; }
+                                        PrecisionSlider { value <=> custom-cpu-fan; min-val: 20; max-val: 100; accent: #E85518; }
+                                    }
+                                    VerticalLayout {
+                                        spacing: 3px;
+                                        Text { text: (is-tr ? "GPU Fanı: %" : "GPU Fan: ") + Math.round(custom-gpu-fan) + (is-tr ? "" : "%"); font-size: 11px; color: #E8DDD6; }
+                                        PrecisionSlider { value <=> custom-gpu-fan; min-val: 20; max-val: 100; accent: #E88A18; }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 124px; height: 32px; border-radius: 3px;
+                                            background: @linear-gradient(90deg, #DC5016 0%, #8A2408 100%);
+                                            border-width: 1px; border-color: #FF8547;
+                                            Text { text: is-tr ? "Uygula" : "Apply"; font-size: 12px; font-weight: 700; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                                            TouchArea { mouse-cursor: pointer; clicked => { root.apply-custom-fan(Math.round(custom-cpu-fan), Math.round(custom-gpu-fan)); } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---------------- TAB 3: PULSAR AYDINLATMA ----------------
+                if active-tab == 3 : VerticalLayout {
+                    width: 100%;
+                    height: 100%;
+                    padding: 12px;
+                    spacing: 10px;
+
+                    Rectangle {
+                        vertical-stretch: 1;
+                        border-radius: 4px;
+                        background: #0F0B09;
+                        border-width: 1px;
+                        border-color: #2E1B12;
+
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 11px;
+
+                            // Top Switch: Genel | Alan + Brightness
+                            HorizontalLayout {
+                                spacing: 16px;
+                                alignment: space-between;
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Rectangle {
+                                        width: 130px; height: 32px; border-radius: 3px;
+                                        background: rgb-subtab == 0 ? @linear-gradient(155deg, #DC5016 0%, #7C2006 100%) : #16100D;
+                                        border-width: 1px; border-color: rgb-subtab == 0 ? #FF8547 : #2E1E17;
+                                        Text { text: is-tr ? "Genel Efektler" : "Global Effects"; font-size: 11.5px; font-weight: 700; color: rgb-subtab == 0 ? #FFFFFF : #92837B; horizontal-alignment: center; vertical-alignment: center; }
+                                        TouchArea { mouse-cursor: pointer; clicked => { rgb-subtab = 0; } }
+                                    }
+                                    Rectangle {
+                                        width: 130px; height: 32px; border-radius: 3px;
+                                        background: rgb-subtab == 1 ? @linear-gradient(155deg, #DC5016 0%, #7C2006 100%) : #16100D;
+                                        border-width: 1px; border-color: rgb-subtab == 1 ? #FF8547 : #2E1E17;
+                                        Text { text: is-tr ? "4 Bölge Klavye" : "4-Zone Keyboard"; font-size: 11.5px; font-weight: 700; color: rgb-subtab == 1 ? #FFFFFF : #92837B; horizontal-alignment: center; vertical-alignment: center; }
+                                        TouchArea { mouse-cursor: pointer; clicked => { rgb-subtab = 1; } }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    width: 310px;
+                                    Text { text: (is-tr ? "PARLAKLIK %" : "BRIGHTNESS ") + Math.round(rgb-brightness) + (is-tr ? "" : "%"); width: 106px; font-size: 10.5px; font-weight: 600; color: #B2A49C; vertical-alignment: center; }
+                                    PrecisionSlider { value <=> rgb-brightness; min-val: 0; max-val: 100; accent: #E85518; }
+                                }
+                            }
+
+                            Rectangle { height: 1px; background: #26160F; }
+
+                            HorizontalLayout {
+                                spacing: 16px;
+                                vertical-stretch: 1;
+
+                                // LEFT: Effects OR Realistic 4-Zone Keycap Keyboard
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    background: transparent;
+
+                                    if rgb-subtab == 0 : VerticalLayout {
+                                        spacing: 8px;
+                                        Text { text: is-tr ? "AYDINLATMA EFEKTİ" : "LIGHTING EFFECT"; font-size: 10.5px; font-weight: 700; letter-spacing: 0.6px; color: #A6978E; }
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            EffectButton { label: is-tr ? "Statik" : "Static";         active: rgb-effect == 0; clicked => { rgb-effect = 0; } }
+                                            EffectButton { label: is-tr ? "Nefes Alma" : "Breathing";  active: rgb-effect == 1; clicked => { rgb-effect = 1; } }
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            EffectButton { label: "Neon";                              active: rgb-effect == 2; clicked => { rgb-effect = 2; } }
+                                            EffectButton { label: is-tr ? "Dalga" : "Wave";            active: rgb-effect == 3; clicked => { rgb-effect = 3; } }
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            EffectButton { label: is-tr ? "Kayma" : "Shifting";        active: rgb-effect == 4; clicked => { rgb-effect = 4; } }
+                                            EffectButton { label: is-tr ? "Yakınlaştır" : "Zoom";      active: rgb-effect == 5; clicked => { rgb-effect = 5; } }
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            EffectButton { label: "Meteor";                            active: rgb-effect == 6; clicked => { rgb-effect = 6; } }
+                                            EffectButton { label: is-tr ? "Kırpışma" : "Twinkling";    active: rgb-effect == 7; clicked => { rgb-effect = 7; } }
+                                        }
+
+                                        Rectangle { height: 1px; background: #24150E; }
+
+                                        HorizontalLayout {
+                                            height: 46px;
+                                            spacing: 16px;
+                                            VerticalLayout {
+                                                horizontal-stretch: 1;
+                                                alignment: center;
+                                                spacing: 5px;
+                                                Text { text: (is-tr ? "EFEKT HIZI: " : "EFFECT SPEED: ") + Math.round(rgb-speed) + " / 9"; font-size: 10.5px; font-weight: 600; color: #A6978E; }
+                                                PrecisionSlider { width: 100%; value <=> rgb-speed; min-val: 1; max-val: 9; accent: #E85518; }
+                                            }
+                                            VerticalLayout {
+                                                width: 118px;
+                                                alignment: center;
+                                                spacing: 5px;
+                                                Text { text: is-tr ? "YÖN" : "DIRECTION"; font-size: 10.5px; font-weight: 600; color: #A6978E; }
+                                                HorizontalLayout {
+                                                    spacing: 6px;
+                                                    SegBtn { label: is-tr ? "SOL" : "LEFT";  active: rgb-direction == 2; height: 24px; clicked => { rgb-direction = 2; } }
+                                                    SegBtn { label: is-tr ? "SAĞ" : "RIGHT"; active: rgb-direction == 1; height: 24px; clicked => { rgb-direction = 1; } }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // UNIFIED SEAMLESS 4-ZONE NITRO KEYBOARD OUTLINE
+                                    if rgb-subtab == 1 : VerticalLayout {
+                                        spacing: 8px;
+
+                                        HorizontalLayout {
+                                            alignment: space-between;
+                                            Text { text: is-tr ? "BÖLGE SEÇİMİ (ÇOKLU)" : "ZONE SELECTION (MULTI)"; font-size: 10.5px; font-weight: 700; letter-spacing: 0.6px; color: #A6978E; vertical-alignment: center; }
+                                            SegBtn {
+                                                width: 104px; height: 24px;
+                                                label: is-tr ? "Tüm Bölgeler" : "All Zones";
+                                                active: z1-selected && z2-selected && z3-selected && z4-selected;
+                                                clicked => {
+                                                    if (z1-selected && z2-selected && z3-selected && z4-selected) {
+                                                        z1-selected = true; z2-selected = false; z3-selected = false; z4-selected = false;
+                                                    } else {
+                                                        z1-selected = true; z2-selected = true; z3-selected = true; z4-selected = true;
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Unified Continuous 6-Row Keyboard Layout (NO boxed dividers between zones!)
+                                        Rectangle {
+                                            height: 204px;
+                                            background: transparent;
+
+                                            VerticalLayout {
+                                                padding-top: 6px;
+                                                padding-bottom: 4px;
+                                                spacing: 4px;
+
+                                                // Row 0: Function row (16 compact keys + 4 numpad top keys = 20)
+                                                HorizontalLayout {
+                                                    spacing: 3px;
+                                                    for i in 5  : KeyCap { height: 18px; glow-color: z1-color; }
+                                                    for i in 5  : KeyCap { height: 18px; glow-color: z2-color; }
+                                                    for i in 6  : KeyCap { height: 18px; glow-color: z3-color; }
+                                                    Rectangle { width: 4px; background: transparent; }
+                                                    for i in 4  : KeyCap { height: 18px; glow-color: z4-color; }
+                                                }
+
+                                                // Row 1: Number row (13 keys + wide Backspace + 4 numpad)
+                                                HorizontalLayout {
+                                                    spacing: 3px;
+                                                    for i in 4 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z1-color; }
+                                                    for i in 5 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z2-color; }
+                                                    for i in 4 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z3-color; }
+                                                    KeyCap { horizontal-stretch: 22; height: 26px; glow-color: z3-color; } // Backspace
+                                                    Rectangle { width: 4px; background: transparent; }
+                                                    for i in 4 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z4-color; }
+                                                }
+
+                                                // Row 2: Tab + QWERTY + ISO Enter top + 4 numpad
+                                                HorizontalLayout {
+                                                    spacing: 3px;
+                                                    KeyCap { horizontal-stretch: 15; height: 26px; glow-color: z1-color; } // Tab
+                                                    for i in 3 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z1-color; }
+                                                    for i in 5 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z2-color; }
+                                                    for i in 4 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z3-color; }
+                                                    KeyCap { horizontal-stretch: 17; height: 26px; glow-color: z3-color; } // Enter top
+                                                    Rectangle { width: 4px; background: transparent; }
+                                                    for i in 4 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z4-color; }
+                                                }
+
+                                                // Row 3: Caps + ASDF + ISO Enter bottom + 4 numpad
+                                                HorizontalLayout {
+                                                    spacing: 3px;
+                                                    KeyCap { horizontal-stretch: 18; height: 26px; glow-color: z1-color; } // Caps
+                                                    for i in 3 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z1-color; }
+                                                    for i in 4 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z2-color; }
+                                                    for i in 4 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z3-color; }
+                                                    KeyCap { horizontal-stretch: 24; height: 26px; glow-color: z3-color; } // Enter wide
+                                                    Rectangle { width: 4px; background: transparent; }
+                                                    for i in 4 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z4-color; }
+                                                }
+
+                                                // Row 4: LShift + ZXCV + RShift + Up + 4 numpad
+                                                HorizontalLayout {
+                                                    spacing: 3px;
+                                                    KeyCap { horizontal-stretch: 22; height: 26px; glow-color: z1-color; } // LShift
+                                                    for i in 2 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z1-color; }
+                                                    for i in 5 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z2-color; }
+                                                    for i in 3 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z3-color; }
+                                                    KeyCap { horizontal-stretch: 20; height: 26px; glow-color: z3-color; } // RShift
+                                                    KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z3-color; } // Up Arrow
+                                                    Rectangle { width: 4px; background: transparent; }
+                                                    for i in 4 : KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z4-color; }
+                                                }
+
+                                                // Row 5: Ctrl Fn Win Alt + Spacebar + AltGr Menu Arrows + Numpad 0 . Ent
+                                                HorizontalLayout {
+                                                    spacing: 3px;
+                                                    for i in 4 : KeyCap { horizontal-stretch: 11; height: 26px; glow-color: z1-color; }
+                                                    KeyCap { horizontal-stretch: 56; height: 26px; glow-color: z2-color; } // Spacebar
+                                                    KeyCap { horizontal-stretch: 11; height: 26px; glow-color: z3-color; }
+                                                    KeyCap { horizontal-stretch: 11; height: 26px; glow-color: z3-color; }
+                                                    KeyCap { horizontal-stretch: 18; height: 26px; glow-color: z3-color; }
+                                                    KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z3-color; } // Left
+                                                    KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z3-color; } // Down
+                                                    Rectangle { width: 4px; background: transparent; }
+                                                    KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z4-color; } // Right
+                                                    KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z4-color; } // Num 0
+                                                    KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z4-color; } // Num .
+                                                    KeyCap { horizontal-stretch: 10; height: 26px; glow-color: z4-color; } // Num Ent
+                                                }
+                                            }
+
+                                            // Direct click-on-keyboard overlay for multi-select toggle on all 4 zones
+                                            HorizontalLayout {
+                                                width: 100%; height: 100%;
+                                                Rectangle { horizontal-stretch: 24; background: transparent; TouchArea { mouse-cursor: pointer; clicked => { z1-selected = !z1-selected; if (!z1-selected && !z2-selected && !z3-selected && !z4-selected) { z1-selected = true; } } } }
+                                                Rectangle { horizontal-stretch: 26; background: transparent; TouchArea { mouse-cursor: pointer; clicked => { z2-selected = !z2-selected; if (!z1-selected && !z2-selected && !z3-selected && !z4-selected) { z2-selected = true; } } } }
+                                                Rectangle { horizontal-stretch: 30; background: transparent; TouchArea { mouse-cursor: pointer; clicked => { z3-selected = !z3-selected; if (!z1-selected && !z2-selected && !z3-selected && !z4-selected) { z3-selected = true; } } } }
+                                                Rectangle { horizontal-stretch: 20; background: transparent; TouchArea { mouse-cursor: pointer; clicked => { z4-selected = !z4-selected; if (!z1-selected && !z2-selected && !z3-selected && !z4-selected) { z4-selected = true; } } } }
+                                            }
+                                        }
+
+                                        // 4 Vertical Indicator Ticks + Multi-Select Square 1 / 2 / 3 / 4 Buttons
+                                        HorizontalLayout {
+                                            for zb in [
+                                                { id: 1, t: "1", sel: z1-selected },
+                                                { id: 2, t: "2", sel: z2-selected },
+                                                { id: 3, t: "3", sel: z3-selected },
+                                                { id: 4, t: "4", sel: z4-selected }
+                                            ] : VerticalLayout {
+                                                alignment: center;
+                                                spacing: 0px;
+
+                                                HorizontalLayout {
+                                                    alignment: center;
+                                                    Rectangle {
+                                                        width: 1.5px;
+                                                        height: 14px;
+                                                        background: zb.sel ? #FFFFFF : #463730;
+                                                    }
+                                                }
+
+                                                HorizontalLayout {
+                                                    alignment: center;
+                                                    Rectangle {
+                                                        width: 38px;
+                                                        height: 36px;
+                                                        border-radius: 5px;
+                                                        background: zb.sel ? #262220 : #1A1614;
+                                                        border-width: zb.sel ? 1.5px : 1px;
+                                                        border-color: zb.sel ? #FFFFFF : #362A24;
+
+                                                        Text {
+                                                            text: zb.t;
+                                                            font-size: 13px;
+                                                            font-weight: 700;
+                                                            color: zb.sel ? #FFFFFF : #8A7D76;
+                                                            horizontal-alignment: center;
+                                                            vertical-alignment: center;
+                                                        }
+
+                                                        if zb.sel : Rectangle {
+                                                            x: parent.width - 11px;
+                                                            y: parent.height - 11px;
+                                                            width: 10px;
+                                                            height: 10px;
+                                                            border-radius: 2px;
+                                                            background: #F05A1E;
+                                                            Text {
+                                                                text: "✓";
+                                                                font-size: 8px;
+                                                                font-weight: 800;
+                                                                color: #FFFFFF;
+                                                                horizontal-alignment: center;
+                                                                vertical-alignment: center;
+                                                            }
+                                                        }
+
+                                                        TouchArea {
+                                                            mouse-cursor: pointer;
+                                                            clicked => {
+                                                                if (zb.id == 1) { z1-selected = !z1-selected; }
+                                                                if (zb.id == 2) { z2-selected = !z2-selected; }
+                                                                if (zb.id == 3) { z3-selected = !z3-selected; }
+                                                                if (zb.id == 4) { z4-selected = !z4-selected; }
+                                                                if (!z1-selected && !z2-selected && !z3-selected && !z4-selected) {
+                                                                    if (zb.id == 1) { z1-selected = true; }
+                                                                    if (zb.id == 2) { z2-selected = true; }
+                                                                    if (zb.id == 3) { z3-selected = true; }
+                                                                    if (zb.id == 4) { z4-selected = true; }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Rectangle { width: 1px; background: #26160F; }
+
+                                // RIGHT: MODERN 2D SV + HUE SPECTRUM COLOR PICKER
+                                VerticalLayout {
+                                    width: 262px;
+                                    spacing: 10px;
+
+                                    HorizontalLayout {
+                                        alignment: space-between;
+                                        Text { text: is-tr ? "RENK SEÇİCİ" : "COLOR PICKER"; font-size: 10.5px; font-weight: 700; letter-spacing: 0.6px; color: #A6978E; vertical-alignment: center; }
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            Rectangle {
+                                                width: 18px; height: 18px; border-radius: 3px;
+                                                background: picked-color;
+                                                border-width: 1px; border-color: #FFFFFF;
+                                            }
+                                            Text { text: picked-hex; font-size: 11px; font-weight: 700; color: #E8DDD6; vertical-alignment: center; }
+                                        }
+                                    }
+
+                                    // 2D Saturation / Value Interactive Pad
+                                    Rectangle {
+                                        height: 128px;
+                                        border-radius: 4px;
+                                        background: hue-pure-color;
+                                        border-width: 1px;
+                                        border-color: #3D281E;
+                                        clip: true;
+
+                                        // White -> Transparent (Saturation)
+                                        Rectangle {
+                                            width: 100%; height: 100%;
+                                            background: @linear-gradient(90deg, #FFFFFF 0%, #FFFFFF00 100%);
+                                        }
+                                        // Transparent -> Black (Value)
+                                        Rectangle {
+                                            width: 100%; height: 100%;
+                                            background: @linear-gradient(180deg, #00000000 0%, #000000 100%);
+                                        }
+
+                                        // Crosshair cursor
+                                        Rectangle {
+                                            x: Math.clamp(hsv-s * parent.width - 7px, 0px, parent.width - 14px);
+                                            y: Math.clamp((1.0 - hsv-v) * parent.height - 7px, 0px, parent.height - 14px);
+                                            width: 14px; height: 14px; border-radius: 7px;
+                                            background: transparent;
+                                            border-width: 2px; border-color: #FFFFFF;
+                                        }
+
+                                        sv-ta := TouchArea {
+                                            mouse-cursor: crosshair;
+                                            moved => {
+                                                if (self.pressed) {
+                                                    hsv-s = Math.clamp(self.mouse-x / parent.width, 0, 1);
+                                                    hsv-v = 1.0 - Math.clamp(self.mouse-y / parent.height, 0, 1);
+                                                    root.hsv-changed(hsv-h, hsv-s, hsv-v, false);
+                                                }
+                                            }
+                                            pointer-event(ev) => {
+                                                if (ev.kind == PointerEventKind.down) {
+                                                    hsv-s = Math.clamp(self.mouse-x / parent.width, 0, 1);
+                                                    hsv-v = 1.0 - Math.clamp(self.mouse-y / parent.height, 0, 1);
+                                                    root.hsv-changed(hsv-h, hsv-s, hsv-v, false);
+                                                } else if (ev.kind == PointerEventKind.up) {
+                                                    root.hsv-changed(hsv-h, hsv-s, hsv-v, true);
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Full Spectrum Hue Rainbow Strip
+                                    Rectangle {
+                                        height: 16px;
+                                        border-radius: 3px;
+                                        background: @linear-gradient(90deg,
+                                            #FF0000 0%, #FFFF00 17%, #00FF00 33%,
+                                            #00FFFF 50%, #0000FF 67%, #FF00FF 83%, #FF0000 100%);
+                                        border-width: 1px;
+                                        border-color: #3D281E;
+
+                                        Rectangle {
+                                            x: Math.clamp((hsv-h / 360.0) * parent.width - 4px, 0px, parent.width - 8px);
+                                            y: -1px;
+                                            width: 8px; height: 18px; border-radius: 2px;
+                                            background: #FFFFFF;
+                                            border-width: 1px; border-color: #090706;
+                                        }
+
+                                        hue-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            moved => {
+                                                if (self.pressed) {
+                                                    hsv-h = Math.clamp((self.mouse-x / parent.width) * 360.0, 0, 359);
+                                                    root.hsv-changed(hsv-h, hsv-s, hsv-v, false);
+                                                }
+                                            }
+                                            pointer-event(ev) => {
+                                                if (ev.kind == PointerEventKind.down) {
+                                                    hsv-h = Math.clamp((self.mouse-x / parent.width) * 360.0, 0, 359);
+                                                    root.hsv-changed(hsv-h, hsv-s, hsv-v, false);
+                                                } else if (ev.kind == PointerEventKind.up) {
+                                                    root.hsv-changed(hsv-h, hsv-s, hsv-v, true);
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Curated Swatches + RGB numeric pills
+                                    HorizontalLayout {
+                                        spacing: 7px;
+                                        for sw in [
+                                            { r: 255, g: 90,  b: 20  },
+                                            { r: 235, g: 30,  b: 45  },
+                                            { r: 0,   g: 210, b: 255 },
+                                            { r: 16,  g: 185, b: 129 },
+                                            { r: 245, g: 158, b: 11  },
+                                            { r: 168, g: 85,  b: 247 },
+                                            { r: 255, g: 255, b: 255 },
+                                            { r: 0,   g: 0,   b: 0   }
+                                        ] : Rectangle {
+                                            width: 24px; height: 24px; border-radius: 3px;
+                                            background: rgb(sw.r, sw.g, sw.b);
+                                            border-width: 1px; border-color: #4D382E;
+                                            TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => { root.preset-rgb-selected(sw.r, sw.g, sw.b); }
+                                            }
+                                        }
+                                    }
+
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        for ch in [
+                                            { l: "R", v: rgb-r },
+                                            { l: "G", v: rgb-g },
+                                            { l: "B", v: rgb-b }
+                                        ] : Rectangle {
+                                            height: 26px; border-radius: 3px;
+                                            background: #16110F; border-width: 1px; border-color: #2E1E17;
+                                            Text { text: ch.l + "  " + ch.v; font-size: 10.5px; font-weight: 600; color: #D4C4BC; horizontal-alignment: center; vertical-alignment: center; }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        height: 34px; border-radius: 3px;
+                                        background: @linear-gradient(90deg, #DC5016 0%, #8A2408 100%);
+                                        border-width: 1px; border-color: #FF8547;
+                                        Text { text: is-tr ? "Klavyeye Uygula" : "Apply to Keyboard"; font-size: 12px; font-weight: 700; color: #FFFFFF; horizontal-alignment: center; vertical-alignment: center; }
+                                        TouchArea { mouse-cursor: pointer; clicked => { root.apply-rgb-now(); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---------------- TAB 4: AYARLAR (Complete — GPU Mode, USB Charge, Bluelight, 30s, WinKey, System) ----------------
+                if active-tab == 4 : HorizontalLayout {
+                    width: 100%;
+                    height: 100%;
+                    padding: 12px;
+                    spacing: 12px;
+
+                    // LEFT COLUMN: GPU Çalışma + Pil ve Şarj + Ekran (Bluelight & Overdrive)
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: 4px;
+                        background: #0F0B09;
+                        border-width: 1px;
+                        border-color: #2E1B12;
+
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 8px;
+
+                            // 1. GPU OPERATING MODE (MUX Switch)
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text { text: is-tr ? "GPU ÇALIŞMA MODU (MUX)" : "GPU OPERATING MODE (MUX)"; font-size: 10.5px; font-weight: 700; letter-spacing: 0.7px; color: #E86A28; }
+                                Text { text: is-tr ? "Yeniden başlatma gerekir" : "Requires restart"; font-size: 9.5px; color: #7C6E66; }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                SegBtn { label: is-tr ? "Optimus (Hibrit)" : "Optimus (Hybrid)"; active: gpu-mode == 0; clicked => { if (gpu-mode != 0) { gpu-mode = 0; root.set-gpu-mode(0); show-reboot-prompt = true; } } }
+                                SegBtn { label: is-tr ? "Yalnızca NVIDIA" : "NVIDIA GPU Only";   active: gpu-mode == 1; clicked => { if (gpu-mode != 1) { gpu-mode = 1; root.set-gpu-mode(1); show-reboot-prompt = true; } } }
+                                SegBtn { label: is-tr ? "Otomatik" : "Auto Select";              active: gpu-mode == 2; clicked => { if (gpu-mode != 2) { gpu-mode = 2; root.set-gpu-mode(2); show-reboot-prompt = true; } } }
+                            }
+
+                            Rectangle { height: 1px; background: #26160F; }
+
+                            // 2. BATTERY & CHARGING
+                            Text { text: is-tr ? "PİL VE ŞARJ" : "BATTERY & CHARGING"; font-size: 10.5px; font-weight: 700; letter-spacing: 0.7px; color: #E86A28; }
+                            SettingRow {
+                                title: is-tr ? "Kapalıyken USB Şarj" : "Power-Off USB Charging";
+                                desc: is-tr ? "Cihaz kapalı/uykudayken USB şarjı" : "Charge devices while off or asleep";
+                                checked <=> root.usb-charge-on;
+                                toggled(v) => { root.set-usb-charge(v, usb-charge-threshold); }
+                            }
+                            if usb-charge-on : HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: is-tr ? "Pil alt sınırı:" : "Min battery:"; font-size: 10.5px; color: #9A8A82; vertical-alignment: center; width: 82px; }
+                                SegBtn { label: "10%"; active: usb-charge-threshold == 10; height: 24px; clicked => { usb-charge-threshold = 10; root.set-usb-charge(true, 10); } }
+                                SegBtn { label: "20%"; active: usb-charge-threshold == 20; height: 24px; clicked => { usb-charge-threshold = 20; root.set-usb-charge(true, 20); } }
+                                SegBtn { label: "30%"; active: usb-charge-threshold == 30; height: 24px; clicked => { usb-charge-threshold = 30; root.set-usb-charge(true, 30); } }
+                            }
+                            SettingRow {
+                                title: is-tr ? "Pil %80 Şarj Sınırı" : "80% Battery Charge Limit";
+                                desc: is-tr ? "Pil ömrü için şarjı %80'de durdurur" : "Stops charging at 80% to preserve battery";
+                                checked <=> root.bat-limit-80;
+                                toggled(v) => { root.toggle-bat-80(v); }
+                            }
+
+                            Rectangle { height: 1px; background: #26160F; }
+
+                            // 3. DISPLAY (Bluelight Shield + LCD Overdrive)
+                            Text { text: is-tr ? "EKRAN" : "DISPLAY"; font-size: 10.5px; font-weight: 700; letter-spacing: 0.7px; color: #E86A28; }
+                            SettingRow {
+                                title: "Bluelight Shield™";
+                                desc: is-tr ? "Donanımsal mavi ışık filtresi" : "Hardware blue light reduction filter";
+                                checked <=> root.bluelight-on;
+                                toggled(v) => { root.set-bluelight(v, bluelight-level); }
+                            }
+                            if bluelight-on : HorizontalLayout {
+                                spacing: 6px;
+                                SegBtn { label: is-tr ? "Düşük" : "Low";           active: bluelight-level == 0; height: 24px; clicked => { bluelight-level = 0; root.set-bluelight(true, 0); } }
+                                SegBtn { label: is-tr ? "Orta" : "Medium";         active: bluelight-level == 1; height: 24px; clicked => { bluelight-level = 1; root.set-bluelight(true, 1); } }
+                                SegBtn { label: is-tr ? "Yüksek" : "High";         active: bluelight-level == 2; height: 24px; clicked => { bluelight-level = 2; root.set-bluelight(true, 2); } }
+                                SegBtn { label: is-tr ? "Uzun Süre" : "Long Hour"; active: bluelight-level == 3; height: 24px; clicked => { bluelight-level = 3; root.set-bluelight(true, 3); } }
+                            }
+                            SettingRow {
+                                title: is-tr ? "LCD Overdrive" : "LCD Overdrive";
+                                desc: is-tr ? "Daha düşük piksel tepki süresi" : "Faster display pixel response time";
+                                checked <=> root.lcd-overdrive;
+                                toggled(v) => { root.toggle-overdrive(v); }
+                            }
+                        }
+                    }
+
+                    // RIGHT COLUMN: Language + Keyboard + System Integration + Hz + Log
+                    Rectangle {
+                        width: 345px;
+                        border-radius: 4px;
+                        background: #0F0B09;
+                        border-width: 1px;
+                        border-color: #2E1B12;
+
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 6px;
+
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text { text: is-tr ? "DİL / LANGUAGE" : "LANGUAGE"; font-size: 10px; font-weight: 700; color: #E86A28; vertical-alignment: center; }
+                                Rectangle {
+                                    width: 152px;
+                                    height: 26px;
+                                    border-radius: 3px;
+                                    background: lang-btn-ta.has-hover ? #211611 : #16110F;
+                                    border-width: 1px;
+                                    border-color: lang-dropdown-open ? #FF8547 : #3D271C;
+
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 8px;
+                                        alignment: space-between;
+                                        Text {
+                                            text: lang-index == 1 ? "Türkçe" : "English";
+                                            font-size: 10.5px;
+                                            font-weight: 600;
+                                            color: #F2ECE8;
+                                            vertical-alignment: center;
+                                        }
+                                        Text {
+                                            text: lang-dropdown-open ? "▴" : "▾";
+                                            font-size: 10px;
+                                            color: #E88A5A;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+
+                                    lang-btn-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { lang-dropdown-open = !lang-dropdown-open; }
+                                    }
+                                }
+                            }
+
+                            Rectangle { height: 1px; background: #26160F; }
+
+                            Text { text: is-tr ? "KLAVYE & SİSTEM" : "KEYBOARD & SYSTEM"; font-size: 10.5px; font-weight: 700; letter-spacing: 0.7px; color: #E86A28; }
+                            SettingRow {
+                                title: is-tr ? "30 sn Sonra Klavye Işığını Kapat" : "30s Keyboard Backlight Timeout";
+                                desc: is-tr ? "Hareketsizlikte klavye ışığını kapatır" : "Turns off backlight after 30s idle";
+                                checked <=> root.kb-timeout;
+                                toggled(v) => { root.toggle-kb-timeout(v); }
+                            }
+                            SettingRow {
+                                title: is-tr ? "Windows Tuşunu Kilitle" : "Lock Windows Key";
+                                desc: is-tr ? "Oyunda Windows tuşunu devre dışı bırakır" : "Disables Windows key during gaming";
+                                checked <=> root.winkey-lock;
+                                toggled(v) => { root.toggle-winkey(v); }
+                            }
+                            SettingRow {
+                                title: is-tr ? "Eski NitroSense Servislerini Kapat" : "Disable Legacy NitroSense Services";
+                                desc: is-tr ? "Nitro ve Mod tuşlarını devralır" : "Lets NitroLite handle Nitro & Mode keys";
+                                checked <=> root.legacy-nitro-disabled;
+                                toggled(v) => { root.toggle-legacy-nitro(v); }
+                            }
+                            SettingRow {
+                                title: is-tr ? "Açılışta Arka Plan Servisi" : "Start Background Service at Logon";
+                                desc: is-tr ? "Pencere açmadan sistem tepsisinde başlar" : "Starts silently in system tray at boot";
+                                checked <=> root.autostart-enabled;
+                                toggled(v) => { root.toggle-autostart(v); }
+                            }
+
+                            Rectangle { height: 1px; background: #26160F; }
+
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text { text: is-tr ? "EKRAN YENİLEME HIZI" : "DISPLAY REFRESH RATE"; font-size: 10px; font-weight: 700; color: #A6978E; vertical-alignment: center; }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    SegBtn { width: 64px; height: 24px; label: min-hz + " Hz"; active: display-hz == min-hz; clicked => { root.set-manual-hz(min-hz); } }
+                                    SegBtn { width: 68px; height: 24px; label: max-hz + " Hz"; active: display-hz == max-hz; clicked => { root.set-manual-hz(max-hz); } }
+                                }
+                            }
+
+                            Rectangle { height: 1px; background: #26160F; }
+
+                            Text { text: is-tr ? "DONANIM OLAY GÜNLÜĞÜ" : "HARDWARE EVENT LOG"; font-size: 10px; font-weight: 700; color: #8A7B73; }
+                            Rectangle {
+                                vertical-stretch: 1;
+                                border-radius: 3px;
+                                background: #080605;
+                                border-width: 1px;
+                                border-color: #241610;
+                                clip: true;
+
+                                Text {
+                                    x: 8px; y: 6px;
+                                    width: parent.width - 16px;
+                                    text: root.log-text;
+                                    font-size: 9.5px;
+                                    color: #C8A28A;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ==================== SUBTLE MINIMAL FOOTER ====================
+            Rectangle {
+                height: 24px;
+                background: #0B0807;
+                border-width: 1px;
+                border-color: #20130D;
+
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    alignment: space-between;
+
+                    Text {
+                        text: device-model + "   •   RAM " + ram-text;
+                        font-size: 10px;
+                        color: #6B5E57;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: "NitroLite " + self-ram-text;
+                        font-size: 10px;
+                        font-weight: 600;
+                        color: #7D7068;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // ==================== FLOATING LANGUAGE DROPDOWN OVERLAY ====================
+        if lang-dropdown-open && active-tab == 4 : Rectangle {
+            width: 100%;
+            height: 100%;
+            background: transparent;
+
+            TouchArea {
+                clicked => { lang-dropdown-open = false; }
+            }
+
+            Rectangle {
+                x: parent.width - 178px;
+                y: 99px;
+                width: 152px;
+                height: 60px;
+                border-radius: 4px;
+                background: #140E0B;
+                border-width: 1px;
+                border-color: #E85518;
+                drop-shadow-blur: 14px;
+                drop-shadow-color: #000000C8;
+                drop-shadow-offset-y: 4px;
+
+                VerticalLayout {
+                    padding: 4px;
+                    spacing: 2px;
+                    for opt in [
+                        { idx: 0, name: "English" },
+                        { idx: 1, name: "Türkçe" }
+                    ] : Rectangle {
+                        height: 25px;
+                        border-radius: 3px;
+                        background: lang-index == opt.idx
+                            ? @linear-gradient(90deg, #DC5016 0%, #8A2408 100%)
+                            : (opt-ta.has-hover ? #221712 : transparent);
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            alignment: space-between;
+                            Text {
+                                text: opt.name;
+                                font-size: 10.5px;
+                                font-weight: lang-index == opt.idx ? 700 : 500;
+                                color: lang-index == opt.idx ? #FFFFFF : #C4B4AC;
+                                vertical-alignment: center;
+                            }
+                            if lang-index == opt.idx : Text {
+                                text: "✓";
+                                font-size: 10px;
+                                font-weight: 700;
+                                color: #FFFFFF;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        opt-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                lang-index = opt.idx;
+                                lang-dropdown-open = false;
+                                root.set-language(opt.idx);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ==================== GPU MUX REBOOT CONFIRMATION MODAL ====================
+        if show-reboot-prompt : Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #000000B8;
+
+            TouchArea { } // Block clicks behind modal
+
+            Rectangle {
+                width: 400px;
+                height: 164px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: 6px;
+                background: #120C0A;
+                border-width: 1.5px;
+                border-color: #E85518;
+
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: is-tr ? "Yeniden Başlatma Gerekli" : "Restart Required";
+                            font-size: 15px;
+                            font-weight: 700;
+                            color: #FFFFFF;
+                        }
+                        Text {
+                            text: is-tr
+                                ? "GPU çalışma modu değiştirildi. Yeni modun aktif olması için bilgisayar şimdi yeniden başlatılsın mı?"
+                                : "GPU operating mode has been updated. Restart your computer now to apply the change?";
+                            font-size: 11.5px;
+                            color: #B8A9A0;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: end;
+
+                        Rectangle {
+                            width: 120px; height: 34px; border-radius: 4px;
+                            background: later-ta.has-hover ? #241914 : #18110E;
+                            border-width: 1px; border-color: #3D271C;
+                            Text {
+                                text: is-tr ? "Sonra Yap" : "Later";
+                                font-size: 11.5px; font-weight: 600; color: #D4C4BC;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                            later-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { show-reboot-prompt = false; }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 150px; height: 34px; border-radius: 4px;
+                            background: @linear-gradient(90deg, #DC5016 0%, #8A2408 100%);
+                            border-width: 1px; border-color: #FF8547;
+                            Text {
+                                text: is-tr ? "Şimdi Yeniden Başlat" : "Restart Now";
+                                font-size: 11.5px; font-weight: 700; color: #FFFFFF;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    show-reboot-prompt = false;
+                                    root.reboot-now();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

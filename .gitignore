@@ -1,0 +1,5 @@
+/target/
+*.log
+*.zip
+NitroLite*.exe
+Cargo.lock
