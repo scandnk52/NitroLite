@@ -5,6 +5,10 @@
 
 NitroLite is a fast, zero-bloat Windows hardware control center built in **Rust + Slint** using direct Acer WMI (`root\WMI`), NVML (`nvml.dll`), and Win32 Raw Input APIs — designed for **Acer Nitro** gaming laptops (tested on **Acer Nitro AN16-41**, Ryzen 7 7840HS + RTX 4060).
 
+<p align="center">
+  <img src="assets/screenshot.png" alt="NitroLite Dashboard" width="820" />
+</p>
+
 ---
 
 ## Why NitroLite?
